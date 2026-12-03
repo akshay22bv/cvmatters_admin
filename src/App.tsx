@@ -10,6 +10,7 @@ import {
   adminGetBlog,
   adminListAdmins,
   adminListBlog,
+  adminListEmergencyPayments,
   adminListOrders,
   adminListResumes,
   adminListUsers,
@@ -25,6 +26,7 @@ import {
   type Account,
   type AdminAdminRow,
   type AdminBlogPost,
+  type AdminEmergencyPaymentRow,
   type AdminOrderRow,
   type AdminResumeRow,
   type AdminStats,
@@ -65,6 +67,15 @@ const TABS: { id: AdminPage; label: string; icon: ReactNode }[] = [
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M4 7h16M4 12h16M4 17h10" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    id: "emergency",
+    label: "Emergency pay",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M12 2.5 4 13h6v8.5h4V13h6L12 2.5Z" strokeLinejoin="round" />
       </svg>
     ),
   },
@@ -166,11 +177,13 @@ export function App() {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [resumes, setResumes] = useState<AdminResumeRow[]>([]);
   const [orders, setOrders] = useState<AdminOrderRow[]>([]);
+  const [emergencyPayments, setEmergencyPayments] = useState<AdminEmergencyPaymentRow[]>([]);
   const [posts, setPosts] = useState<AdminBlogPost[]>([]);
   const [admins, setAdmins] = useState<AdminAdminRow[]>([]);
   const [userTotal, setUserTotal] = useState(0);
   const [resumeTotal, setResumeTotal] = useState(0);
   const [orderTotal, setOrderTotal] = useState(0);
+  const [emergencyTotal, setEmergencyTotal] = useState(0);
   const [blogTotal, setBlogTotal] = useState(0);
   const [adminForm, setAdminForm] = useState({ email: "", name: "", password: "" });
   const [adminModal, setAdminModal] = useState<null | { mode: "add" } | { mode: "edit"; row: AdminAdminRow }>(null);
@@ -269,6 +282,25 @@ export function App() {
     }
   }, [limit, orderStatus, page, q]);
 
+  const loadEmergencyPayments = useCallback(async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await adminListEmergencyPayments({
+        q,
+        page: page + 1,
+        limit,
+        status: orderStatus || undefined,
+      });
+      setEmergencyPayments(result.payments);
+      setEmergencyTotal(result.total);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Couldn't load emergency payments.");
+    } finally {
+      setBusy(false);
+    }
+  }, [limit, orderStatus, page, q]);
+
   const loadBlog = useCallback(async () => {
     setBusy(true);
     setError("");
@@ -329,11 +361,12 @@ export function App() {
     if (tab === "overview") void loadOverview();
     else if (tab === "users") void loadUsers();
     else if (tab === "orders") void loadOrders();
+    else if (tab === "emergency") void loadEmergencyPayments();
     else if (tab === "blog") void loadBlog();
     else if (tab === "admins") void loadAdmins();
     else if (tab === "settings") void loadSiteSettings();
     else void loadResumes();
-  }, [blogEditor, isAdmin, loadAdmins, loadBlog, loadOrders, loadOverview, loadResumes, loadSiteSettings, loadUsers, page, tab]);
+  }, [blogEditor, isAdmin, loadAdmins, loadBlog, loadEmergencyPayments, loadOrders, loadOverview, loadResumes, loadSiteSettings, loadUsers, page, tab]);
 
   const saveSiteSettings = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -545,7 +578,15 @@ export function App() {
   };
 
   const listTotal =
-    tab === "users" ? userTotal : tab === "orders" ? orderTotal : tab === "blog" ? blogTotal : resumeTotal;
+    tab === "users"
+      ? userTotal
+      : tab === "orders"
+        ? orderTotal
+        : tab === "emergency"
+          ? emergencyTotal
+          : tab === "blog"
+            ? blogTotal
+            : resumeTotal;
 
   const tabLabel = TABS.find((item) => item.id === tab)?.label || "Overview";
 
@@ -781,7 +822,9 @@ export function App() {
                   : tab === "overview"
                     ? "Live counts for users, payments, and hosted CVs."
                     : tab === "orders"
-                      ? "All Cashfree and demo checkout attempts."
+                      ? "Subscription checkouts (monthly, yearly, 10-year plans)."
+                      : tab === "emergency"
+                        ? "One-off payments from the hidden /emergency/pay link."
                       : tab === "users"
                         ? "Accounts, plans, and CV counts."
                         : tab === "blog"
@@ -945,6 +988,13 @@ export function App() {
                     <circle cx="12" cy="12" r="8" />
                     <path d="M12 8v4.5l2.5 1.5" strokeLinecap="round" />
                   </svg>
+                </span>
+              </li>
+              <li className="adm-stat is-violet">
+                <span>Emergency paid</span>
+                <strong>{stats.emergency_paid ?? 0}</strong>
+                <span className="adm-sub" style={{ display: "block", marginTop: 4 }}>
+                  {stats.emergency_revenue_label || "₹0"}
                 </span>
               </li>
               <li className="adm-stat is-rose">
@@ -1260,6 +1310,8 @@ export function App() {
                 <h2>
                   {tab === "orders"
                     ? `${orderTotal} order${orderTotal === 1 ? "" : "s"}`
+                    : tab === "emergency"
+                      ? `${emergencyTotal} payment${emergencyTotal === 1 ? "" : "s"}`
                     : tab === "users"
                       ? `${userTotal} user${userTotal === 1 ? "" : "s"}`
                       : `${resumeTotal} CV${resumeTotal === 1 ? "" : "s"}`}
@@ -1274,6 +1326,8 @@ export function App() {
                       ? "Search name or email"
                       : tab === "orders"
                         ? "Search email, plan, order id, or Cashfree ref"
+                        : tab === "emergency"
+                          ? "Search email, order id, or Cashfree ref"
                         : "Search name, slug, email, or id"
                   }
                   value={q}
@@ -1291,12 +1345,12 @@ export function App() {
                     <option value="false">Private only</option>
                   </select>
                 ) : null}
-                {tab === "orders" ? (
+                {tab === "orders" || tab === "emergency" ? (
                   <select
                     className="adm-select"
                     value={orderStatus}
                     onChange={(event) => setOrderStatus(event.target.value as "" | "paid" | "pending" | "failed")}
-                    aria-label="Order status"
+                    aria-label="Payment status"
                   >
                     <option value="">All statuses</option>
                     <option value="paid">Paid</option>
@@ -1308,7 +1362,15 @@ export function App() {
                   type="button"
                   className="adm-btn"
                   disabled={busy}
-                  onClick={() => (tab === "users" ? loadUsers() : tab === "orders" ? loadOrders() : loadResumes())}
+                  onClick={() =>
+                    tab === "users"
+                      ? loadUsers()
+                      : tab === "orders"
+                        ? loadOrders()
+                        : tab === "emergency"
+                          ? loadEmergencyPayments()
+                          : loadResumes()
+                  }
                 >
                   Refresh
                 </button>
@@ -1353,6 +1415,47 @@ export function App() {
                     </tbody>
                   </table>
                   {!orders.length && !busy ? <p className="adm-empty">No orders match.</p> : null}
+                </div>
+              ) : null}
+
+              {tab === "emergency" ? (
+                <div className="adm-table-wrap">
+                  <table className="adm-table">
+                    <thead>
+                      <tr>
+                        <th>When</th>
+                        <th>Email</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Provider</th>
+                        <th>Order id</th>
+                        <th>Cashfree ref</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {emergencyPayments.map((row) => (
+                        <tr key={row.id}>
+                          <td>
+                            <div>{fmtDate(row.createdAt)}</div>
+                            {row.paidAt ? <small className="adm-sub">Paid {fmtDate(row.paidAt)}</small> : null}
+                          </td>
+                          <td>{row.email}</td>
+                          <td>{row.amountLabel}</td>
+                          <td>
+                            <span className={statusClass(row.status)}>{row.status}</span>
+                          </td>
+                          <td>{row.provider}</td>
+                          <td>
+                            <code className="adm-code">{row.orderId}</code>
+                          </td>
+                          <td>
+                            <code className="adm-code">{row.providerRef || "—"}</code>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!emergencyPayments.length && !busy ? <p className="adm-empty">No emergency payments match.</p> : null}
                 </div>
               ) : null}
 

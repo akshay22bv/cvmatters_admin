@@ -11,9 +11,26 @@ export type AdminStats = {
   failed_orders: number;
   paid_revenue: number;
   paid_revenue_label: string;
+  emergency_paid: number;
+  emergency_revenue: number;
+  emergency_revenue_label: string;
   active_subs: number;
   ratings: number;
   sessions: number;
+};
+
+export type AdminEmergencyPaymentRow = {
+  id: string;
+  orderId: string;
+  email: string;
+  amount: number;
+  amountLabel: string;
+  currency: string;
+  provider: string;
+  providerRef: string;
+  status: string;
+  createdAt: string;
+  paidAt: string | null;
 };
 
 export type AdminUserRow = {
@@ -145,6 +162,16 @@ export function adminListOrders(params: { q?: string; page?: number; limit?: num
   if (params.status) query.set("status", params.status);
   const suffix = query.toString() ? `?${query}` : "";
   return request<{ orders: AdminOrderRow[]; total: number }>(`/api/admin/orders${suffix}`);
+}
+
+export function adminListEmergencyPayments(params: { q?: string; page?: number; limit?: number; status?: string }) {
+  const query = new URLSearchParams();
+  if (params.q) query.set("q", params.q);
+  if (params.page != null) query.set("page", String(params.page));
+  if (params.limit != null) query.set("limit", String(params.limit));
+  if (params.status) query.set("status", params.status);
+  const suffix = query.toString() ? `?${query}` : "";
+  return request<{ payments: AdminEmergencyPaymentRow[]; total: number }>(`/api/admin/emergency-payments${suffix}`);
 }
 
 export function adminUpdateResume(id: string, body: { isPublic?: boolean }) {
