@@ -140,6 +140,10 @@ function fmtDate(value: string | null | undefined) {
   }
 }
 
+function fmtNum(value: number | null | undefined) {
+  return typeof value === "number" ? value.toLocaleString("en-IN") : "0";
+}
+
 function statusClass(status: string) {
   if (status === "paid") return "adm-status is-paid";
   if (status === "failed") return "adm-status is-failed";
@@ -343,6 +347,24 @@ export function App() {
       setBusy(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setNavOpen(false);
+    };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [navOpen]);
+
+  useEffect(() => {
+    setNavOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     setPage(0);
@@ -590,7 +612,7 @@ export function App() {
 
   const tabLabel = TABS.find((item) => item.id === tab)?.label || "Overview";
 
-  const pager = !blogEditor && tab !== "overview" && tab !== "admins" ? (
+  const pager = !blogEditor && tab !== "overview" && tab !== "admins" && tab !== "settings" ? (
     <AdminPager
       page={page}
       limit={limit}
@@ -750,11 +772,18 @@ export function App() {
     <div className={navOpen ? "adm-shell is-nav-open" : "adm-shell"}>
       {navOpen ? <button type="button" className="adm-scrim" aria-label="Close menu" onClick={() => setNavOpen(false)} /> : null}
 
-      <aside className="adm-side" aria-label="Admin navigation">
-        <a className="adm-brand" href={APP_ORIGIN}>
-          <span className="adm-brand-mark">CV</span>
-          CV Matters
-        </a>
+      <aside className="adm-side" id="adm-side" aria-label="Admin navigation">
+        <div className="adm-side-head">
+          <a className="adm-brand" href={APP_ORIGIN}>
+            <span className="adm-brand-mark">CV</span>
+            CV Matters
+          </a>
+          <button type="button" className="adm-icon-btn adm-side-close" aria-label="Close menu" onClick={() => setNavOpen(false)}>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
         <nav className="adm-side-nav">
           <p className="adm-side-label">Menu</p>
           {TABS.map((item) => (
@@ -773,7 +802,16 @@ export function App() {
           ))}
         </nav>
         <div className="adm-side-foot">
-          <a className="adm-btn" href={APP_ORIGIN} style={{ width: "100%" }}>
+          <div className="adm-side-user">
+            <span className="adm-avatar" aria-hidden="true">
+              {initials(user.name || user.email)}
+            </span>
+            <span className="adm-side-user-text">
+              <strong>{user.name || "Admin"}</strong>
+              <span>{user.email}</span>
+            </span>
+          </div>
+          <a className="adm-btn is-block" href={APP_ORIGIN}>
             Open app
           </a>
         </div>
@@ -782,14 +820,21 @@ export function App() {
       <div className="adm-main">
         <header className="adm-topbar">
           <div className="adm-top-left">
-            <button type="button" className="adm-menu-btn" aria-label="Open menu" onClick={() => setNavOpen(true)}>
+            <button
+              type="button"
+              className="adm-menu-btn"
+              aria-label="Open menu"
+              aria-controls="adm-side"
+              aria-expanded={navOpen}
+              onClick={() => setNavOpen(true)}
+            >
               <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
                 <path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
               </svg>
             </button>
             <div className="adm-crumb">
-              <span>Admin</span>
-              <span>/</span>
+              <span className="adm-hide-sm">Admin</span>
+              <span className="adm-hide-sm" aria-hidden="true">/</span>
               {blogEditor ? (
                 <>
                   <Link to={PAGE_PATH.blog}>Blog</Link>
@@ -806,10 +851,14 @@ export function App() {
             <span className="adm-avatar" aria-hidden="true">
               {initials(user.name || user.email)}
             </span>
-            <button type="button" className="adm-btn is-ghost" onClick={() => void onLogout()}>
-              Sign out
+            <button type="button" className="adm-btn is-ghost adm-signout" aria-label="Sign out" onClick={() => void onLogout()}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 8l4 4-4 4M19 12H9" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="adm-hide-sm">Sign out</span>
             </button>
           </div>
+          {busy ? <span className="adm-progress" role="progressbar" aria-label="Loading" /> : null}
         </header>
 
         <main className="adm-content" key={location.pathname}>
@@ -836,6 +885,7 @@ export function App() {
                               : "Hosted resumes and public pages."}
               </p>
             </div>
+            <div className="adm-pagehead-acts">
             {tab === "overview" && !blogEditor ? (
               <button type="button" className="adm-btn" disabled={busy} onClick={() => void loadOverview()}>
                 Refresh
@@ -856,6 +906,7 @@ export function App() {
                 Back to posts
               </button>
             ) : null}
+            </div>
           </div>
 
           {error ? <p className="adm-error">{error}</p> : null}
@@ -944,7 +995,7 @@ export function App() {
             <ul className="adm-stats">
               <li className="adm-stat">
                 <span>Users</span>
-                <strong>{stats.users}</strong>
+                <strong>{fmtNum(stats.users)}</strong>
                 <span className="adm-stat-ico" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                     <circle cx="12" cy="8" r="3.2" />
@@ -954,7 +1005,7 @@ export function App() {
               </li>
               <li className="adm-stat is-sky">
                 <span>Active subs</span>
-                <strong>{stats.active_subs}</strong>
+                <strong>{fmtNum(stats.active_subs)}</strong>
                 <span className="adm-stat-ico" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                     <path d="M12 3l2.2 4.5L19 8.2l-3.5 3.4.8 4.9L12 14.8 7.7 16.5l.8-4.9L5 8.2l4.8-.7L12 3Z" />
@@ -963,7 +1014,7 @@ export function App() {
               </li>
               <li className="adm-stat">
                 <span>Paid orders</span>
-                <strong>{stats.paid_orders}</strong>
+                <strong>{fmtNum(stats.paid_orders)}</strong>
                 <span className="adm-stat-ico" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                     <rect x="3.5" y="6" width="17" height="12" rx="2" />
@@ -982,7 +1033,7 @@ export function App() {
               </li>
               <li className="adm-stat is-amber">
                 <span>Pending</span>
-                <strong>{stats.pending_orders}</strong>
+                <strong>{fmtNum(stats.pending_orders)}</strong>
                 <span className="adm-stat-ico" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                     <circle cx="12" cy="12" r="8" />
@@ -992,14 +1043,17 @@ export function App() {
               </li>
               <li className="adm-stat is-violet">
                 <span>Emergency paid</span>
-                <strong>{stats.emergency_paid ?? 0}</strong>
-                <span className="adm-sub" style={{ display: "block", marginTop: 4 }}>
-                  {stats.emergency_revenue_label || "₹0"}
+                <strong>{fmtNum(stats.emergency_paid)}</strong>
+                <span className="adm-stat-note">{stats.emergency_revenue_label || "₹0"}</span>
+                <span className="adm-stat-ico" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z" strokeLinejoin="round" />
+                  </svg>
                 </span>
               </li>
               <li className="adm-stat is-rose">
                 <span>Failed</span>
-                <strong>{stats.failed_orders}</strong>
+                <strong>{fmtNum(stats.failed_orders)}</strong>
                 <span className="adm-stat-ico" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                     <circle cx="12" cy="12" r="8" />
@@ -1009,7 +1063,7 @@ export function App() {
               </li>
               <li className="adm-stat is-sky">
                 <span>CVs</span>
-                <strong>{stats.resumes}</strong>
+                <strong>{fmtNum(stats.resumes)}</strong>
                 <span className="adm-stat-ico" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                     <path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5Z" />
@@ -1018,7 +1072,7 @@ export function App() {
               </li>
               <li className="adm-stat">
                 <span>Public CVs</span>
-                <strong>{stats.public_resumes}</strong>
+                <strong>{fmtNum(stats.public_resumes)}</strong>
                 <span className="adm-stat-ico" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                     <circle cx="12" cy="12" r="3" />
@@ -1033,7 +1087,7 @@ export function App() {
             <section className="adm-panel">
               <div className="adm-panel-head">
                 <h2>
-                  {blogTotal} post{blogTotal === 1 ? "" : "s"}
+                  {fmtNum(blogTotal)} post{blogTotal === 1 ? "" : "s"}
                 </h2>
               </div>
               <div className="adm-toolbar">
@@ -1050,7 +1104,7 @@ export function App() {
               </div>
 
               <div className="adm-table-wrap">
-                <table className="adm-table is-blog">
+                <table className="adm-table is-blog is-cards">
                   <thead>
                     <tr>
                       <th className="adm-col-title">Title</th>
@@ -1064,19 +1118,19 @@ export function App() {
                   <tbody>
                     {posts.map((post) => (
                       <tr key={post.id}>
-                        <td className="adm-blog-title">{post.title}</td>
-                        <td className="adm-blog-slug">
+                        <td className="adm-blog-title adm-cell-main" data-label="Title">{post.title}</td>
+                        <td className="adm-blog-slug adm-cell-wide" data-label="Slug">
                           <a className="adm-link" href={`${APP_ORIGIN}/blog/${post.slug}`} target="_blank" rel="noreferrer">
                             /blog/{post.slug}
                           </a>
                         </td>
-                        <td className="adm-blog-keyword">{post.keyword || "—"}</td>
-                        <td>
+                        <td className="adm-blog-keyword" data-label="Keyword">{post.keyword || "—"}</td>
+                        <td data-label="Status">
                           <span className={post.published ? "adm-status is-paid" : "adm-status is-pending"}>
                             {post.published ? "Published" : "Draft"}
                           </span>
                         </td>
-                        <td className="adm-nowrap">{fmtDate(post.updatedAt)}</td>
+                        <td className="adm-nowrap" data-label="Updated">{fmtDate(post.updatedAt)}</td>
                         <td className="adm-actions">
                           <button type="button" className="adm-link" onClick={() => openEditBlog(post)}>
                             Edit
@@ -1103,11 +1157,11 @@ export function App() {
                   Refresh
                 </button>
               </div>
-              <p className="adm-note">
+              <p className="adm-panel-note">
                 Shown in the site footer, contact page, and terms (Grievance Officer). Leave phone blank to hide it.
                 {siteUpdatedAt ? ` Last updated ${fmtDate(siteUpdatedAt)}.` : ""}
               </p>
-              {siteSaved ? <p className="adm-note is-success">{siteSaved}</p> : null}
+              {siteSaved ? <p className="adm-panel-note is-success">{siteSaved}</p> : null}
               <form className="adm-site-form" onSubmit={(event) => void saveSiteSettings(event)}>
                 <label>
                   Grievance officer / operator name
@@ -1163,7 +1217,7 @@ export function App() {
               </div>
 
               <div className="adm-table-wrap">
-                <table className="adm-table">
+                <table className="adm-table is-cards">
                   <thead>
                     <tr>
                       <th>Name</th>
@@ -1176,8 +1230,8 @@ export function App() {
                   <tbody>
                     {admins.map((row) => (
                       <tr key={row.id}>
-                        <td>{row.name || "—"}</td>
-                        <td>
+                        <td className="adm-cell-main" data-label="Name">{row.name || "—"}</td>
+                        <td className="adm-cell-wide" data-label="Email">
                           <div>{row.email}</div>
                           {row.fromEnv || normalizeEmailMatch(row.email, user.email) ? (
                             <small className="adm-sub">
@@ -1187,8 +1241,8 @@ export function App() {
                             </small>
                           ) : null}
                         </td>
-                        <td>{row.hasAccount ? "Signed up" : "Invite only"}</td>
-                        <td className="adm-nowrap">{fmtDate(row.createdAt)}</td>
+                        <td data-label="Account">{row.hasAccount ? "Signed up" : "Invite only"}</td>
+                        <td className="adm-nowrap" data-label="Added">{fmtDate(row.createdAt)}</td>
                         <td className="adm-actions">
                           <button type="button" className="adm-link" disabled={busy} onClick={() => openEditAdmin(row)}>
                             Edit
@@ -1304,17 +1358,17 @@ export function App() {
             </div>
           ) : null}
 
-          {!blogEditor && tab !== "overview" && tab !== "blog" && tab !== "admins" ? (
+          {!blogEditor && (tab === "orders" || tab === "emergency" || tab === "users" || tab === "resumes") ? (
             <section className="adm-panel">
               <div className="adm-panel-head">
                 <h2>
                   {tab === "orders"
-                    ? `${orderTotal} order${orderTotal === 1 ? "" : "s"}`
+                    ? `${fmtNum(orderTotal)} order${orderTotal === 1 ? "" : "s"}`
                     : tab === "emergency"
-                      ? `${emergencyTotal} payment${emergencyTotal === 1 ? "" : "s"}`
+                      ? `${fmtNum(emergencyTotal)} payment${emergencyTotal === 1 ? "" : "s"}`
                     : tab === "users"
-                      ? `${userTotal} user${userTotal === 1 ? "" : "s"}`
-                      : `${resumeTotal} CV${resumeTotal === 1 ? "" : "s"}`}
+                      ? `${fmtNum(userTotal)} user${userTotal === 1 ? "" : "s"}`
+                      : `${fmtNum(resumeTotal)} CV${resumeTotal === 1 ? "" : "s"}`}
                 </h2>
               </div>
               <div className="adm-toolbar">
@@ -1378,7 +1432,7 @@ export function App() {
 
               {tab === "orders" ? (
                 <div className="adm-table-wrap">
-                  <table className="adm-table">
+                  <table className="adm-table is-cards">
                     <thead>
                       <tr>
                         <th>When</th>
@@ -1393,21 +1447,21 @@ export function App() {
                     <tbody>
                       {orders.map((row) => (
                         <tr key={row.id}>
-                          <td>
+                          <td data-label="When">
                             <div>{fmtDate(row.createdAt)}</div>
                             {row.paidAt ? <small className="adm-sub">Paid {fmtDate(row.paidAt)}</small> : null}
                           </td>
-                          <td>
+                          <td className="adm-cell-main" data-label="Customer">
                             <div>{row.userName || "—"}</div>
                             <small className="adm-sub">{row.userEmail || row.userId.slice(0, 8)}</small>
                           </td>
-                          <td className="adm-capitalize">{row.plan}</td>
-                          <td>{row.amountLabel}</td>
-                          <td>
+                          <td className="adm-capitalize" data-label="Plan">{row.plan}</td>
+                          <td data-label="Amount">{row.amountLabel}</td>
+                          <td data-label="Status">
                             <span className={statusClass(row.status)}>{row.status}</span>
                           </td>
-                          <td>{row.provider}</td>
-                          <td>
+                          <td data-label="Provider">{row.provider}</td>
+                          <td className="adm-cell-wide" data-label="Ref">
                             <code className="adm-code">{row.providerRef || "—"}</code>
                           </td>
                         </tr>
@@ -1420,7 +1474,7 @@ export function App() {
 
               {tab === "emergency" ? (
                 <div className="adm-table-wrap">
-                  <table className="adm-table">
+                  <table className="adm-table is-cards">
                     <thead>
                       <tr>
                         <th>When</th>
@@ -1435,20 +1489,20 @@ export function App() {
                     <tbody>
                       {emergencyPayments.map((row) => (
                         <tr key={row.id}>
-                          <td>
+                          <td data-label="When">
                             <div>{fmtDate(row.createdAt)}</div>
                             {row.paidAt ? <small className="adm-sub">Paid {fmtDate(row.paidAt)}</small> : null}
                           </td>
-                          <td>{row.email}</td>
-                          <td>{row.amountLabel}</td>
-                          <td>
+                          <td className="adm-cell-main" data-label="Email">{row.email}</td>
+                          <td data-label="Amount">{row.amountLabel}</td>
+                          <td data-label="Status">
                             <span className={statusClass(row.status)}>{row.status}</span>
                           </td>
-                          <td>{row.provider}</td>
-                          <td>
+                          <td data-label="Provider">{row.provider}</td>
+                          <td className="adm-cell-wide" data-label="Order id">
                             <code className="adm-code">{row.orderId}</code>
                           </td>
-                          <td>
+                          <td className="adm-cell-wide" data-label="Cashfree ref">
                             <code className="adm-code">{row.providerRef || "—"}</code>
                           </td>
                         </tr>
@@ -1461,7 +1515,7 @@ export function App() {
 
               {tab === "users" ? (
                 <div className="adm-table-wrap">
-                  <table className="adm-table">
+                  <table className="adm-table is-cards">
                     <thead>
                       <tr>
                         <th>Name</th>
@@ -1475,9 +1529,9 @@ export function App() {
                     <tbody>
                       {users.map((row) => (
                         <tr key={row.id}>
-                          <td>{row.name || "—"}</td>
-                          <td>{row.email}</td>
-                          <td>
+                          <td className="adm-cell-main" data-label="Name">{row.name || "—"}</td>
+                          <td className="adm-cell-wide" data-label="Email">{row.email}</td>
+                          <td data-label="Plan">
                             {row.plan ? (
                               <>
                                 <span className="adm-status is-paid adm-capitalize">{row.plan}</span>
@@ -1487,9 +1541,9 @@ export function App() {
                               <span className="adm-status is-pending">Free</span>
                             )}
                           </td>
-                          <td>{row.resume_count}</td>
-                          <td>{fmtDate(row.created_at)}</td>
-                          <td>
+                          <td data-label="CVs">{row.resume_count}</td>
+                          <td data-label="Joined">{fmtDate(row.created_at)}</td>
+                          <td className="adm-actions">
                             <button type="button" className="adm-link danger" disabled={busy} onClick={() => void removeUser(row)}>
                               Delete
                             </button>
@@ -1504,12 +1558,12 @@ export function App() {
 
               {tab === "resumes" ? (
                 <div className="adm-table-wrap">
-                  <table className="adm-table">
+                  <table className="adm-table is-cards">
                     <thead>
                       <tr>
                         <th>Name</th>
                         <th>Owner</th>
-                        <th>Public</th>
+                        <th>Visibility</th>
                         <th>Slug</th>
                         <th>Updated</th>
                         <th />
@@ -1518,14 +1572,14 @@ export function App() {
                     <tbody>
                       {resumes.map((row) => (
                         <tr key={row.id}>
-                          <td>{row.fullName || "Untitled"}</td>
-                          <td>{row.userEmail || `${row.ownerKey.slice(0, 8)}…`}</td>
-                          <td>
-                            <button type="button" className="adm-pill" disabled={busy} onClick={() => void togglePublic(row)}>
+                          <td className="adm-cell-main" data-label="Name">{row.fullName || "Untitled"}</td>
+                          <td className="adm-cell-wide" data-label="Owner">{row.userEmail || `${row.ownerKey.slice(0, 8)}…`}</td>
+                          <td data-label="Visibility">
+                            <button type="button" className={row.isPublic ? "adm-pill is-on" : "adm-pill"} disabled={busy} onClick={() => void togglePublic(row)}>
                               {row.isPublic ? "Public" : "Private"}
                             </button>
                           </td>
-                          <td>
+                          <td data-label="Slug">
                             {row.slug ? (
                               <a className="adm-link" href={`${APP_ORIGIN}/${row.slug}`} target="_blank" rel="noreferrer">
                                 /{row.slug}
@@ -1534,8 +1588,8 @@ export function App() {
                               "—"
                             )}
                           </td>
-                          <td>{fmtDate(row.updatedAt)}</td>
-                          <td>
+                          <td data-label="Updated">{fmtDate(row.updatedAt)}</td>
+                          <td className="adm-actions">
                             <button type="button" className="adm-link danger" disabled={busy} onClick={() => void removeResume(row)}>
                               Delete
                             </button>
@@ -1552,7 +1606,7 @@ export function App() {
             </section>
           ) : null}
 
-          {!blogEditor && busy ? <p className="adm-note">Loading…</p> : null}
+          {!blogEditor && busy && tab === "overview" && !stats ? <p className="adm-note">Loading…</p> : null}
         </main>
       </div>
     </div>
